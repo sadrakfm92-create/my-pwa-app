@@ -1,0 +1,342 @@
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // --- المان‌های DOM ---
+            const authContainer = document.getElementById('auth-container');
+            const appContainer = document.getElementById('app-container');
+            const authForm = document.getElementById('auth-form');
+            const authSubtitle = document.getElementById('auth-subtitle');
+            const authMessage = document.getElementById('auth-message');
+            
+            // فیلدهای ورود
+            const authUsername = document.getElementById('auth-username');
+            const authEmail = document.getElementById('auth-email');
+            const authPhone = document.getElementById('auth-phone');
+            const authPassword = document.getElementById('auth-password');
+            const authSubmitBtn = document.getElementById('auth-submit-btn');
+            const toggleAuthMode = document.getElementById('toggle-auth-mode');
+
+            // فیلدهای ثبت‌نام
+            const signupFields = document.getElementById('signup-fields');
+            const authEmailSignup = document.getElementById('auth-email-signup');
+            const authPhoneSignup = document.getElementById('auth-phone-signup');
+
+            // کنترل‌های نمایش فیلدها
+            const usernameControl = document.getElementById('username-control');
+            const emailControl = document.getElementById('email-control');
+            const phoneControl = document.getElementById('phone-control');
+            const emailSignupControl = document.getElementById('email-signup-control');
+            const phoneSignupControl = document.getElementById('phone-signup-control');
+
+            // اپلیکیشن اصلی
+            const transactionForm = document.getElementById('transaction-form');
+            const textEl = document.getElementById('text');
+            const categoryEl = document.getElementById('category');
+            const amountEl = document.getElementById('amount');
+            const listEl = document.getElementById('list');
+            const balanceEl = document.getElementById('balance');
+            const incomeEl = document.getElementById('income');
+            const expenseEl = document.getElementById('expense');
+            const currentUserDisplay = document.getElementById('current-user-display');
+            const logoutBtn = document.getElementById('logout-btn');
+            const insightsListEl = document.getElementById('insights-list');
+
+            // مودال‌ها
+            const profileModal = document.getElementById('profile-modal');
+            const privacyModal = document.getElementById('privacy-modal');
+            const adminModal = document.getElementById('admin-modal');
+            const profileLink = document.getElementById('profile-link');
+            const privacyLink = document.getElementById('privacy-link');
+            const profileUsername = document.getElementById('profile-username');
+            const profileEmail = document.getElementById('profile-email');
+            const profilePhone = document.getElementById('profile-phone');
+            const profileCard = document.getElementById('profile-card');
+            const profileBudget = document.getElementById('profile-budget');
+            const saveProfileBtn = document.getElementById('save-profile-btn');
+            const adminUserList = document.getElementById('admin-user-list');
+
+            // --- متغیرهای حالت (State) ---
+            let isLoginMode = true;
+            let currentUser = null;
+            let currentUserGender = null;
+            let transactions = [];
+            let budget = 0;
+            let loginMethod = 'username'; // username, email, phone
+            const ADMIN_PASSWORD = 'admin123';
+
+            // --- توابع مدیریت کاربران و احراز هویت ---
+            const getUsers = () => JSON.parse(localStorage.getItem('users')) || [];
+            const saveUsers = (users) => localStorage.setItem('users', JSON.stringify(users));
+
+            const showAuthScreen = () => { authContainer.style.display = 'block'; appContainer.style.display = 'none'; currentUser = null; };
+            const showAppScreen = (username) => {
+                authContainer.style.display = 'none'; appContainer.style.display = 'block';
+                currentUser = username; currentUserDisplay.textContent = username;
+                loadUserData();
+            };
+
+            const loadUserData = () => {
+                transactions = JSON.parse(localStorage.getItem(`transactions_${currentUser}`)) || [];
+                const users = getUsers();
+                const user = users.find(u => u.username === currentUser);
+                if (user) {
+                    currentUserGender = user.gender;
+                    profileUsername.textContent = user.username;
+                    profileEmail.textContent = user.email || 'وارد نشده';
+                    profilePhone.textContent = user.phone || 'وارد نشده';
+                    profileCard.value = user.cardNumber || '';
+                    profileBudget.value = user.budget || '';
+                    budget = parseInt(user.budget) || 0;
+                }
+                updateDOM();
+            };
+            
+            // مدیریت نمایش فیلدها بر اساس روش ورود
+            const updateLoginMethodUI = () => {
+                const selectedMethod = document.querySelector('input[name="loginMethod"]:checked').value;
+                loginMethod = selectedMethod;
+                
+                // مخفی کردن همه فیلدها
+                usernameControl.style.display = 'none';
+                emailControl.style.display = 'none';
+                phoneControl.style.display = 'none';
+
+                // نمایش فیلد مربوطه
+                if (loginMethod === 'username') usernameControl.style.display = 'block';
+                if (loginMethod === 'email') emailControl.style.display = 'block';
+                if (loginMethod === 'phone') phoneControl.style.display = 'block';
+            };
+            
+            document.querySelectorAll('input[name="loginMethod"]').forEach(radio => {
+                radio.addEventListener('change', () => {
+                    document.querySelectorAll('.login-method-selector .radio-card').forEach(card => card.classList.remove('selected'));
+                    radio.parentElement.classList.add('selected');
+                    updateLoginMethodUI();
+                });
+            });
+            
+            document.querySelectorAll('input[name="gender"]').forEach(radio => {
+                radio.addEventListener('change', () => {
+                    document.querySelectorAll('.gender-selector .radio-card').forEach(card => card.classList.remove('selected'));
+                    radio.parentElement.classList.add('selected');
+                });
+            });
+
+            authForm.addEventListener('submit', (e) => {
+                e.preventDefault(); authMessage.textContent = '';
+                let identifier, password, email, phone, gender;
+                
+                if (isLoginMode) {
+                    if (loginMethod === 'username') identifier = authUsername.value.trim();
+                    if (loginMethod === 'email') identifier = authEmail.value.trim();
+                    if (loginMethod === 'phone') identifier = authPhone.value.trim();
+                    password = authPassword.value.trim();
+
+                    if (!identifier || !password) { authMessage.textContent = 'لطفاً تمام فیلدها را پر کنید.'; return; }
+
+                    const users = getUsers();
+                    const user = users.find(u => 
+                        (loginMethod === 'username' && u.username === identifier) ||
+                        (loginMethod === 'email' && u.email === identifier) ||
+                        (loginMethod === 'phone' && u.phone === identifier)
+                    );
+
+                    if (user && user.password === password) {
+                        showAppScreen(user.username);
+                    } else {
+                        authMessage.textContent = 'اطلاعات وارد شده صحیح نیست.';
+                    }
+                } else {
+                    username = authUsername.value.trim();
+                    email = authEmailSignup.value.trim();
+                    phone = authPhoneSignup.value.trim();
+                    password = authPassword.value.trim();
+                    gender = document.querySelector('input[name="gender"]:checked')?.value;
+
+                    if (!username || !email || !phone || !password || !gender) { authMessage.textContent = 'لطفاً تمام فیلدها را پر کنید.'; return; }
+
+                    const users = getUsers();
+                    if (users.some(u => u.username === username)) { authMessage.textContent = 'این نام کاربری قبلاً استفاده شده است.'; return; }
+                    if (users.some(u => u.email === email)) { authMessage.textContent = 'این ایمیل قبلاً استفاده شده است.'; return; }
+                    if (users.some(u => u.phone === phone)) { authMessage.textContent = 'این شماره تلفن قبلاً استفاده شده است.'; return; }
+
+                    const newUser = { username, email, phone, password, gender, cardNumber: '', budget: '' };
+                    users.push(newUser); saveUsers(users);
+                    authMessage.textContent = 'ثبت‌نام با موفقیت انجام شد. حالا وارد شوید.';
+                    isLoginMode = true; updateAuthModeUI();
+                }
+            });
+
+            const updateAuthModeUI = () => {
+                authSubmitBtn.textContent = isLoginMode ? 'ورود' : 'ثبت‌نام';
+                toggleAuthMode.textContent = isLoginMode ? 'حساب کاربری ندارید؟ ثبت‌نام کنید' : 'قبلاً ثبت‌نام کرده‌اید؟ وارد شوید';
+                authSubtitle.textContent = isLoginMode ? 'برای شروع، لطفاً وارد حساب کاربری خود شوید' : 'برای ساخت حساب جدید، اطلاعات خود را کامل کنید';
+                
+                // نمایش/مخفی کردن فیلدهای ثبت‌نام
+                signupFields.style.display = isLoginMode ? 'none' : 'block';
+                emailSignupControl.style.display = isLoginMode ? 'none' : 'block';
+                phoneSignupControl.style.display = isLoginMode ? 'none' : 'block';
+                
+                // در حالت ورود، فیلدهای اضافی را مخفی کن
+                if(isLoginMode) {
+                    updateLoginMethodUI();
+                } else {
+                    // در حالت ثبت‌نام، فقط نام کاربری و رمز عبور نمایش داده شود
+                    usernameControl.style.display = 'block';
+                    emailControl.style.display = 'none';
+                    phoneControl.style.display = 'none';
+                }
+            };
+
+            toggleAuthMode.addEventListener('click', (e) => { e.preventDefault(); isLoginMode = !isLoginMode; updateAuthModeUI(); authMessage.textContent = ''; });
+            logoutBtn.addEventListener('click', () => { showAuthScreen(); authForm.reset(); updateAuthModeUI(); });
+
+            // --- توابع مدیریت مودال‌ها ---
+            const openModal = (modal) => modal.style.display = 'block';
+            const closeModal = (modal) => modal.style.display = 'none';
+            profileLink.addEventListener('click', () => openModal(profileModal));
+            privacyLink.addEventListener('click', () => openModal(privacyModal));
+            document.querySelectorAll('.close').forEach(btn => { btn.addEventListener('click', (e) => { closeModal(e.target.closest('.modal')); }); });
+            window.addEventListener('click', (e) => { if (e.target.classList.contains('modal')) { closeModal(e.target); } });
+            saveProfileBtn.addEventListener('click', () => {
+                const users = getUsers(); const userIndex = users.findIndex(u => u.username === currentUser);
+                if (userIndex !== -1) { users[userIndex].cardNumber = profileCard.value; users[userIndex].budget = profileBudget.value; saveUsers(users); budget = parseInt(profileBudget.value) || 0; alert('اطلاعات پروفایل با موفقیت ذخیره شد.'); closeModal(profileModal); updateDOM(); }
+            });
+
+            // --- توابع مدیریت تراکنش‌ها و هوش مصنوعی (شخصی‌سازی شده) ---
+            const addTransaction = (e) => {
+                e.preventDefault();
+                if (textEl.value.trim() === '' || amountEl.value.trim() === '') { alert('لطفاً توضیحات و مبلغ را وارد کنید.'); return; }
+                const transaction = { id: Date.now(), text: textEl.value, category: categoryEl.value, amount: +amountEl.value, date: new Date() };
+                transactions.push(transaction); saveUserData(); updateDOM();
+                textEl.value = ''; amountEl.value = '';
+            };
+            const saveUserData = () => { localStorage.setItem(`transactions_${currentUser}`, JSON.stringify(transactions)); };
+            const addTransactionDOM = (transaction) => {
+    const sign = transaction.amount < 0 ? '-' : '+';
+    const item = document.createElement('li');
+    item.classList.add(transaction.amount < 0 ? 'expense' : 'income');
+    const icon = transaction.amount < 0 ? 'fa-arrow-down' : 'fa-arrow-up';
+    
+    item.innerHTML = `
+        <div class="transaction-info"><i class="fas ${icon}"></i><span>${transaction.text} (${transaction.category})</span></div>
+        <div>
+            <span class="transaction-amount">${sign}${Math.abs(transaction.amount).toLocaleString('fa-IR')}</span>
+            <button class="delete-btn" data-id="${transaction.id}"><i class="fas fa-trash"></i></button>
+        </div>
+    `;
+    
+    const deleteBtn = item.querySelector('.delete-btn');
+    deleteBtn.addEventListener('click', () => {
+        removeTransaction(transaction.id);
+    });
+
+    listEl.appendChild(item);
+};
+            window.removeTransaction = (id) => { transactions = transactions.filter(t => t.id !== id); saveUserData(); updateDOM(); };
+            const updateValues = () => {
+                const amounts = transactions.map(t => t.amount);
+                const total = amounts.reduce((acc, item) => (acc += item), 0);
+                const income = amounts.filter(item => item > 0).reduce((acc, item) => (acc += item), 0);
+                const expense = (amounts.filter(item => item < 0).reduce((acc, item) => (acc += item), 0) * -1);
+                balanceEl.innerText = `${total.toLocaleString('fa-IR')} تومان`;
+                incomeEl.innerText = `+ ${income.toLocaleString('fa-IR')} تومان`;
+                expenseEl.innerText = `- ${expense.toLocaleString('fa-IR')} تومان`;
+            };
+            
+            const generateInsights = () => {
+                insightsListEl.innerHTML = ''; const insights = [];
+                const now = new Date(); const currentMonth = now.getMonth(); const currentYear = now.getFullYear();
+                const lastMonth = currentMonth === 0 ? 11 : currentMonth - 1; const lastMonthYear = currentMonth === 0 ? currentYear - 1 : currentYear;
+                const currentMonthTransactions = transactions.filter(t => { const date = new Date(t.date); return date.getMonth() === currentMonth && date.getFullYear() === currentYear; });
+                const lastMonthTransactions = transactions.filter(t => { const date = new Date(t.date); return date.getMonth() === lastMonth && date.getFullYear() === lastMonthYear; });
+                const currentMonthExpense = currentMonthTransactions.filter(t => t.amount < 0).reduce((sum, t) => sum + Math.abs(t.amount), 0);
+                const lastMonthExpense = lastMonthTransactions.filter(t => t.amount < 0).reduce((sum, t) => sum + Math.abs(t.amount), 0);
+
+                // شخصی‌سازی بر اساس جنسیت
+                let title = '';
+                if (currentUserGender === 'male') title = `آقای ${currentUser}`;
+                else if (currentUserGender === 'female') title = `خانم ${currentUser}`;
+                else title = `${currentUser} عزیز`;
+
+                if (lastMonthExpense > 0) {
+                    const change = ((currentMonthExpense - lastMonthExpense) / lastMonthExpense * 100).toFixed(1);
+                    if (change > 0) {
+                        insights.push(`💹 ${title}، هزینه‌های شما این ماه ${Math.abs(change)}% نسبت به ماه قبل افزایش یافته است.`);
+                    } else {
+                        insights.push(`📉 عالی ${title}! هزینه‌های شما این ماه ${Math.abs(change)}% نسبت به ماه قبل کاهش یافته است.`);
+                    }
+                }
+
+                const categorySpending = {}; currentMonthTransactions.filter(t => t.amount < 0).forEach(t => { categorySpending[t.category] = (categorySpending[t.category] || 0) + Math.abs(t.amount); });
+                const topCategory = Object.keys(categorySpending).reduce((a, b) => categorySpending[a] > categorySpending[b] ? a : b, '');
+                if (topCategory) {
+                    insights.push(`🏷️ بیشترین هزینه شما در این ماه در دسته "${topCategory}" با مبلغ ${categorySpending[topCategory].toLocaleString('fa-IR')} تومان بوده است.`);
+                }
+
+                if (budget > 0) {
+                    if (currentMonthExpense > budget) {
+                        insights.push(`⚠️ ${title}، هشدار: شما از بودجه ماهانه خود فراتر رفته‌اید!`);
+                    } else if (currentMonthExpense > budget * 0.8) {
+                        insights.push(`🔔 ${title}، توجه: شما ${((currentMonthExpense / budget) * 100).toFixed(1)}% از بودجه ماهانه خود را خرج کرده‌اید.`);
+                    }
+                }
+                
+                if (transactions.length > 3) {
+                    const lastThreeMonthsExpense = transactions.filter(t => { const date = new Date(t.date); const monthDiff = (currentYear - date.getFullYear()) * 12 + (currentMonth - date.getMonth()); return t.amount < 0 && monthDiff < 3 && monthDiff >= 0; }).reduce((sum, t) => sum + Math.abs(t.amount), 0);
+                    const avgMonthlyExpense = lastThreeMonthsExpense / 3;
+                    insights.push(`🔮 پیش‌بینی می‌شود هزینه ماه آینده شما حدوداً ${Math.round(avgMonthlyExpense).toLocaleString('fa-IR')} تومان باشد.`);
+                }
+                
+                if (topCategory === 'تفریح و سرگرمی') {
+                    insights.push(`💡 ${title}، برای صرفه‌جویی، می‌توانید از فعالیت‌های تفریحی رایگان استفاده کنید.`);
+                } else if (topCategory === 'خوراک') {
+                    insights.push(`💡 ${title}، آشپزی در خانه می‌تواند به کنترل هزینه‌های خوراک کمک کند.`);
+                } else if (currentMonthExpense < lastMonthExpense) {
+                    insights.push(`👏 به شما تبریک می‌گویم ${title}! به مدیریت مالی خود ادامه دهید.`);
+                } else {
+                    insights.push(`📊 ${title}، بهتر است هزینه‌های خود را با دقت بیشتری رصد کنید.`);
+                }
+
+                insights.forEach(insight => { const li = document.createElement('li'); li.textContent = insight; insightsListEl.appendChild(li); });
+            };
+
+            const updateDOM = () => { listEl.innerHTML = ''; transactions.forEach(addTransactionDOM); updateValues(); generateInsights(); };
+            transactionForm.addEventListener('submit', addTransaction);
+
+            // --- منطق پنل مدیریت ---
+            let keySequence = [];
+            const secretCode = 'admin'; // کلمه مخفی برای ورود
+
+            const checkAdminAccess = (e) => {
+                keySequence.push(e.key);
+                if (keySequence.length > secretCode.length) { keySequence.shift(); }
+                if (keySequence.join('') === secretCode) {
+                    e.preventDefault();
+                    const pass = prompt('لطفاً رمز مدیر را وارد کنید:');
+                    if (pass === ADMIN_PASSWORD) { showAdminPanel(); } else if (pass !== null) { alert('رمز اشتباه است!'); }
+                    keySequence = [];
+                }
+            };
+            
+            const showAdminPanel = () => {
+                const users = getUsers(); adminUserList.innerHTML = '';
+                users.forEach(user => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `<td>${user.username}</td><td>${user.email || 'وارد نشده'}</td><td>${user.phone || 'وارد نشده'}</td>`;
+                    adminUserList.appendChild(tr);
+                });
+                openModal(adminModal);
+            };
+            document.addEventListener('keydown', checkAdminAccess);
+
+            // --- مقداردهی اولیه ---
+            const init = () => {
+                const savedUser = localStorage.getItem('currentUser');
+                if (savedUser) { showAppScreen(savedUser); } else { showAuthScreen(); }
+                updateAuthModeUI();
+            };
+            init();
+        });
+    </script>
+</body>
+</html>
